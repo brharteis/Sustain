@@ -16,7 +16,7 @@ struct ContentView: View {
             FavoritesView()
                 .tabItem {
                     Label("Favorites", systemImage: "heart.fill")
-                }
+                }   
         }
     }
 }

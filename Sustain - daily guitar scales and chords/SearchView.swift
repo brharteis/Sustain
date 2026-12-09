@@ -8,18 +8,25 @@ struct SearchView: View {
 
     private let roots = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
+    private let scaleNames = [
+        "major", "minor", "pentatonic_major", "pentatonic_minor",
+        "blues", "dorian", "phrygian", "lydian", "mixolydian", "locrian",
+        "harmonic_minor", "melodic_minor"
+    ]
+
+    private let chordNames = [
+        "major", "minor", "7", "maj7", "min7", "sus2", "sus4",
+        "dim", "aug", "9", "add9", "6"
+    ]
+
     @State private var selectedRoot = "C"
     @State private var mode: SearchMode = .scale
-
-    @State private var scaleNames: [String] = []
-    @State private var chordNames: [String] = []
-    @State private var selectedName = ""
+    @State private var selectedName = "major"
 
     @State private var resultScale: Scale?
     @State private var resultChord: Chord?
     @State private var isLoading = false
     @State private var errorMessage: String?
-    @State private var catalogError: String?
 
     private var availableNames: [String] {
         mode == .scale ? scaleNames : chordNames
@@ -55,19 +62,10 @@ struct SearchView: View {
                         }
                     }
 
-                    if availableNames.isEmpty {
-                        if catalogError != nil {
-                            Label("Couldn't load names", systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange)
-                        } else {
-                            ProgressView()
-                        }
-                    } else {
-                        Picker(mode == .scale ? "Scale" : "Chord", selection: $selectedName) {
-                            ForEach(availableNames, id: \.self) { name in
-                                Text(name.replacingOccurrences(of: "_", with: " ").capitalized)
-                                    .tag(name)
-                            }
+                    Picker(mode == .scale ? "Scale" : "Chord", selection: $selectedName) {
+                        ForEach(availableNames, id: \.self) { name in
+                            Text(name.replacingOccurrences(of: "_", with: " ").capitalized)
+                                .tag(name)
                         }
                     }
                 }
@@ -116,8 +114,9 @@ struct SearchView: View {
                 }
             }
             .navigationTitle("Search")
-            .task {
-                await loadCatalog()
+            .onChange(of: mode) {
+                selectedName = availableNames.first ?? ""
+                clearResults()
             }
         }
     }
@@ -130,9 +129,11 @@ struct SearchView: View {
         clearResults()
         do {
             if mode == .scale {
-                resultScale = try await GuitarTheoryService.shared.scale(root: selectedRoot, name: selectedName)
+                let response = try await GuitarTheoryService.shared.scale(root: selectedRoot, mode: selectedName)
+                resultScale = response.asScale
             } else {
-                resultChord = try await GuitarTheoryService.shared.chord(root: selectedRoot, name: selectedName)
+                let response = try await GuitarTheoryService.shared.chord(root: selectedRoot, type: selectedName)
+                resultChord = response.asChord
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -144,18 +145,5 @@ struct SearchView: View {
         resultScale = nil
         resultChord = nil
         errorMessage = nil
-    }
-
-    private func loadCatalog() async {
-        do {
-            async let scales = GuitarTheoryService.shared.allScaleNames()
-            async let chords = GuitarTheoryService.shared.allChordNames()
-            let (s, c) = try await (scales, chords)
-            scaleNames = s
-            chordNames = c
-            selectedName = availableNames.first ?? ""
-        } catch {
-            catalogError = error.localizedDescription
-        }
     }
 }

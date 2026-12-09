@@ -10,7 +10,7 @@ final class DailyStore {
 
     static let shared = DailyStore()
 
-    // All roots and common scale/chord names used for daily selection
+    // All roots and common scale/chord names used for daily selection. All of these values can be used to call the api
     private let roots = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
     private let scaleNames = [
@@ -61,13 +61,14 @@ final class DailyStore {
         let chordName = chordNames[(chordOffset / roots.count) % chordNames.count]
 
         do {
-            async let fetchedScale = GuitarTheoryService.shared.scale(root: scaleRoot, name: scaleName)
-            async let fetchedChord = GuitarTheoryService.shared.chord(root: chordRoot, name: chordName)
+            async let fetchedScale = GuitarTheoryService.shared.scale(root: scaleRoot, mode: scaleName)
+            async let fetchedChord = GuitarTheoryService.shared.chord(root: chordRoot, type: chordName)
             let (s, c) = try await (fetchedScale, fetchedChord)
-            scale = s
-            chord = c
+            scale = s.asScale
+            chord = c.asChord
             lastFetchedDay = day
         } catch {
+            print("❌ DailyStore error: \(error)")
             errorMessage = error.localizedDescription
         }
 
